@@ -43,23 +43,31 @@ const themePalette = [
 async function fetchAllData() {
     const status = document.getElementById('dataStatus');
 
+    // 1. Fetch primary data.json
     try {
-        const [resData, resCsv] = await Promise.all([
-            fetch('data.json'),
-            fetch('DeptMap.csv')
-        ]);
+        const resData = await fetch('data.json');
         if (!resData.ok) throw new Error(`HTTP ${resData.status} loading data`);
-        if (!resCsv.ok) throw new Error(`HTTP ${resCsv.status} loading DeptMap.csv`);
-        
         rawRecords = await resData.json();
-        const csvText = await resCsv.text();
-        deptMap = parseCSV(csvText);
     } catch (err) {
         status.textContent = '❌ Load failed';
         status.className = 'data-status error';
-        console.error(err);
+        console.error("Critical error loading data.json:", err);
         return;
     }
+
+    // 2. Fetch DeptMap.csv with safe fallback
+    try {
+        const resCsv = await fetch('DeptMap.csv');
+        if (resCsv.ok) {
+            const csvText = await resCsv.text();
+            deptMap = parseCSV(csvText);
+        } else {
+            console.warn(`DeptMap.csv could not be loaded (HTTP ${resCsv.status}). Using unmapped fallback.`);
+        }
+    } catch (err) {
+        console.warn("Failsafe warning: Failed to fetch or parse DeptMap.csv. Using fallback mapping.", err);
+    }
+
 
     // Assign Ministerial Group to records
     rawRecords.forEach(r => {
